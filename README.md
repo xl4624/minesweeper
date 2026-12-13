@@ -1,60 +1,107 @@
 # minesweeper
 
-Multiplayer minesweeper that lives in a GitHub profile README.
+A minesweeper game you play from a GitHub profile README. Everyone who visits
+plays the same board.
 
-One global game shared across all visitors. 6x6 board, 5 mines. Each cell has
-a reveal link (the cell image) and a flag toggle below it. After a win or loss
-the game auto-resets on the next request that arrives more than 30s after
-game-over. Per-IP rate limit on click/flag (default 1 click/second/IP).
+The board is 6x6 with 5 mines. Click a cell to reveal it, or click the small
+button under it to toggle a flag. Your first click always opens an area, and
+you can place at most 5 flags. When a game ends, the next click or flag starts a
+new one. Each IP can act at most once per second.
 
-## Build and run locally
+## How it works
+
+The profile README is an HTML table of images and links pointing at this
+server. Each image is the current sprite for a cell. Each link applies a move,
+then redirects back to the profile, which reloads with the new images.
+
+This is the live board, the same one shown on my profile. Moves you make here
+send you to the profile afterwards.
+
+<!-- BEGIN minesweeper -->
+<table cellspacing="0" cellpadding="0" border="0">
+  <tr>
+    <td><a href="https://xl4624-mines.duckdns.org/click/0/0"><img src="https://xl4624-mines.duckdns.org/cell/0/0" width="32" height="32" alt=""/></a><a href="https://xl4624-mines.duckdns.org/flag/0/0"><img src="https://xl4624-mines.duckdns.org/flag_button.png" width="32" height="14" alt="flag"/></a></td>
+    <td><a href="https://xl4624-mines.duckdns.org/click/0/1"><img src="https://xl4624-mines.duckdns.org/cell/0/1" width="32" height="32" alt=""/></a><a href="https://xl4624-mines.duckdns.org/flag/0/1"><img src="https://xl4624-mines.duckdns.org/flag_button.png" width="32" height="14" alt="flag"/></a></td>
+    <td><a href="https://xl4624-mines.duckdns.org/click/0/2"><img src="https://xl4624-mines.duckdns.org/cell/0/2" width="32" height="32" alt=""/></a><a href="https://xl4624-mines.duckdns.org/flag/0/2"><img src="https://xl4624-mines.duckdns.org/flag_button.png" width="32" height="14" alt="flag"/></a></td>
+    <td><a href="https://xl4624-mines.duckdns.org/click/0/3"><img src="https://xl4624-mines.duckdns.org/cell/0/3" width="32" height="32" alt=""/></a><a href="https://xl4624-mines.duckdns.org/flag/0/3"><img src="https://xl4624-mines.duckdns.org/flag_button.png" width="32" height="14" alt="flag"/></a></td>
+    <td><a href="https://xl4624-mines.duckdns.org/click/0/4"><img src="https://xl4624-mines.duckdns.org/cell/0/4" width="32" height="32" alt=""/></a><a href="https://xl4624-mines.duckdns.org/flag/0/4"><img src="https://xl4624-mines.duckdns.org/flag_button.png" width="32" height="14" alt="flag"/></a></td>
+    <td><a href="https://xl4624-mines.duckdns.org/click/0/5"><img src="https://xl4624-mines.duckdns.org/cell/0/5" width="32" height="32" alt=""/></a><a href="https://xl4624-mines.duckdns.org/flag/0/5"><img src="https://xl4624-mines.duckdns.org/flag_button.png" width="32" height="14" alt="flag"/></a></td>
+  </tr>
+  <tr>
+    <td><a href="https://xl4624-mines.duckdns.org/click/1/0"><img src="https://xl4624-mines.duckdns.org/cell/1/0" width="32" height="32" alt=""/></a><a href="https://xl4624-mines.duckdns.org/flag/1/0"><img src="https://xl4624-mines.duckdns.org/flag_button.png" width="32" height="14" alt="flag"/></a></td>
+    <td><a href="https://xl4624-mines.duckdns.org/click/1/1"><img src="https://xl4624-mines.duckdns.org/cell/1/1" width="32" height="32" alt=""/></a><a href="https://xl4624-mines.duckdns.org/flag/1/1"><img src="https://xl4624-mines.duckdns.org/flag_button.png" width="32" height="14" alt="flag"/></a></td>
+    <td><a href="https://xl4624-mines.duckdns.org/click/1/2"><img src="https://xl4624-mines.duckdns.org/cell/1/2" width="32" height="32" alt=""/></a><a href="https://xl4624-mines.duckdns.org/flag/1/2"><img src="https://xl4624-mines.duckdns.org/flag_button.png" width="32" height="14" alt="flag"/></a></td>
+    <td><a href="https://xl4624-mines.duckdns.org/click/1/3"><img src="https://xl4624-mines.duckdns.org/cell/1/3" width="32" height="32" alt=""/></a><a href="https://xl4624-mines.duckdns.org/flag/1/3"><img src="https://xl4624-mines.duckdns.org/flag_button.png" width="32" height="14" alt="flag"/></a></td>
+    <td><a href="https://xl4624-mines.duckdns.org/click/1/4"><img src="https://xl4624-mines.duckdns.org/cell/1/4" width="32" height="32" alt=""/></a><a href="https://xl4624-mines.duckdns.org/flag/1/4"><img src="https://xl4624-mines.duckdns.org/flag_button.png" width="32" height="14" alt="flag"/></a></td>
+    <td><a href="https://xl4624-mines.duckdns.org/click/1/5"><img src="https://xl4624-mines.duckdns.org/cell/1/5" width="32" height="32" alt=""/></a><a href="https://xl4624-mines.duckdns.org/flag/1/5"><img src="https://xl4624-mines.duckdns.org/flag_button.png" width="32" height="14" alt="flag"/></a></td>
+  </tr>
+  <tr>
+    <td><a href="https://xl4624-mines.duckdns.org/click/2/0"><img src="https://xl4624-mines.duckdns.org/cell/2/0" width="32" height="32" alt=""/></a><a href="https://xl4624-mines.duckdns.org/flag/2/0"><img src="https://xl4624-mines.duckdns.org/flag_button.png" width="32" height="14" alt="flag"/></a></td>
+    <td><a href="https://xl4624-mines.duckdns.org/click/2/1"><img src="https://xl4624-mines.duckdns.org/cell/2/1" width="32" height="32" alt=""/></a><a href="https://xl4624-mines.duckdns.org/flag/2/1"><img src="https://xl4624-mines.duckdns.org/flag_button.png" width="32" height="14" alt="flag"/></a></td>
+    <td><a href="https://xl4624-mines.duckdns.org/click/2/2"><img src="https://xl4624-mines.duckdns.org/cell/2/2" width="32" height="32" alt=""/></a><a href="https://xl4624-mines.duckdns.org/flag/2/2"><img src="https://xl4624-mines.duckdns.org/flag_button.png" width="32" height="14" alt="flag"/></a></td>
+    <td><a href="https://xl4624-mines.duckdns.org/click/2/3"><img src="https://xl4624-mines.duckdns.org/cell/2/3" width="32" height="32" alt=""/></a><a href="https://xl4624-mines.duckdns.org/flag/2/3"><img src="https://xl4624-mines.duckdns.org/flag_button.png" width="32" height="14" alt="flag"/></a></td>
+    <td><a href="https://xl4624-mines.duckdns.org/click/2/4"><img src="https://xl4624-mines.duckdns.org/cell/2/4" width="32" height="32" alt=""/></a><a href="https://xl4624-mines.duckdns.org/flag/2/4"><img src="https://xl4624-mines.duckdns.org/flag_button.png" width="32" height="14" alt="flag"/></a></td>
+    <td><a href="https://xl4624-mines.duckdns.org/click/2/5"><img src="https://xl4624-mines.duckdns.org/cell/2/5" width="32" height="32" alt=""/></a><a href="https://xl4624-mines.duckdns.org/flag/2/5"><img src="https://xl4624-mines.duckdns.org/flag_button.png" width="32" height="14" alt="flag"/></a></td>
+  </tr>
+  <tr>
+    <td><a href="https://xl4624-mines.duckdns.org/click/3/0"><img src="https://xl4624-mines.duckdns.org/cell/3/0" width="32" height="32" alt=""/></a><a href="https://xl4624-mines.duckdns.org/flag/3/0"><img src="https://xl4624-mines.duckdns.org/flag_button.png" width="32" height="14" alt="flag"/></a></td>
+    <td><a href="https://xl4624-mines.duckdns.org/click/3/1"><img src="https://xl4624-mines.duckdns.org/cell/3/1" width="32" height="32" alt=""/></a><a href="https://xl4624-mines.duckdns.org/flag/3/1"><img src="https://xl4624-mines.duckdns.org/flag_button.png" width="32" height="14" alt="flag"/></a></td>
+    <td><a href="https://xl4624-mines.duckdns.org/click/3/2"><img src="https://xl4624-mines.duckdns.org/cell/3/2" width="32" height="32" alt=""/></a><a href="https://xl4624-mines.duckdns.org/flag/3/2"><img src="https://xl4624-mines.duckdns.org/flag_button.png" width="32" height="14" alt="flag"/></a></td>
+    <td><a href="https://xl4624-mines.duckdns.org/click/3/3"><img src="https://xl4624-mines.duckdns.org/cell/3/3" width="32" height="32" alt=""/></a><a href="https://xl4624-mines.duckdns.org/flag/3/3"><img src="https://xl4624-mines.duckdns.org/flag_button.png" width="32" height="14" alt="flag"/></a></td>
+    <td><a href="https://xl4624-mines.duckdns.org/click/3/4"><img src="https://xl4624-mines.duckdns.org/cell/3/4" width="32" height="32" alt=""/></a><a href="https://xl4624-mines.duckdns.org/flag/3/4"><img src="https://xl4624-mines.duckdns.org/flag_button.png" width="32" height="14" alt="flag"/></a></td>
+    <td><a href="https://xl4624-mines.duckdns.org/click/3/5"><img src="https://xl4624-mines.duckdns.org/cell/3/5" width="32" height="32" alt=""/></a><a href="https://xl4624-mines.duckdns.org/flag/3/5"><img src="https://xl4624-mines.duckdns.org/flag_button.png" width="32" height="14" alt="flag"/></a></td>
+  </tr>
+  <tr>
+    <td><a href="https://xl4624-mines.duckdns.org/click/4/0"><img src="https://xl4624-mines.duckdns.org/cell/4/0" width="32" height="32" alt=""/></a><a href="https://xl4624-mines.duckdns.org/flag/4/0"><img src="https://xl4624-mines.duckdns.org/flag_button.png" width="32" height="14" alt="flag"/></a></td>
+    <td><a href="https://xl4624-mines.duckdns.org/click/4/1"><img src="https://xl4624-mines.duckdns.org/cell/4/1" width="32" height="32" alt=""/></a><a href="https://xl4624-mines.duckdns.org/flag/4/1"><img src="https://xl4624-mines.duckdns.org/flag_button.png" width="32" height="14" alt="flag"/></a></td>
+    <td><a href="https://xl4624-mines.duckdns.org/click/4/2"><img src="https://xl4624-mines.duckdns.org/cell/4/2" width="32" height="32" alt=""/></a><a href="https://xl4624-mines.duckdns.org/flag/4/2"><img src="https://xl4624-mines.duckdns.org/flag_button.png" width="32" height="14" alt="flag"/></a></td>
+    <td><a href="https://xl4624-mines.duckdns.org/click/4/3"><img src="https://xl4624-mines.duckdns.org/cell/4/3" width="32" height="32" alt=""/></a><a href="https://xl4624-mines.duckdns.org/flag/4/3"><img src="https://xl4624-mines.duckdns.org/flag_button.png" width="32" height="14" alt="flag"/></a></td>
+    <td><a href="https://xl4624-mines.duckdns.org/click/4/4"><img src="https://xl4624-mines.duckdns.org/cell/4/4" width="32" height="32" alt=""/></a><a href="https://xl4624-mines.duckdns.org/flag/4/4"><img src="https://xl4624-mines.duckdns.org/flag_button.png" width="32" height="14" alt="flag"/></a></td>
+    <td><a href="https://xl4624-mines.duckdns.org/click/4/5"><img src="https://xl4624-mines.duckdns.org/cell/4/5" width="32" height="32" alt=""/></a><a href="https://xl4624-mines.duckdns.org/flag/4/5"><img src="https://xl4624-mines.duckdns.org/flag_button.png" width="32" height="14" alt="flag"/></a></td>
+  </tr>
+  <tr>
+    <td><a href="https://xl4624-mines.duckdns.org/click/5/0"><img src="https://xl4624-mines.duckdns.org/cell/5/0" width="32" height="32" alt=""/></a><a href="https://xl4624-mines.duckdns.org/flag/5/0"><img src="https://xl4624-mines.duckdns.org/flag_button.png" width="32" height="14" alt="flag"/></a></td>
+    <td><a href="https://xl4624-mines.duckdns.org/click/5/1"><img src="https://xl4624-mines.duckdns.org/cell/5/1" width="32" height="32" alt=""/></a><a href="https://xl4624-mines.duckdns.org/flag/5/1"><img src="https://xl4624-mines.duckdns.org/flag_button.png" width="32" height="14" alt="flag"/></a></td>
+    <td><a href="https://xl4624-mines.duckdns.org/click/5/2"><img src="https://xl4624-mines.duckdns.org/cell/5/2" width="32" height="32" alt=""/></a><a href="https://xl4624-mines.duckdns.org/flag/5/2"><img src="https://xl4624-mines.duckdns.org/flag_button.png" width="32" height="14" alt="flag"/></a></td>
+    <td><a href="https://xl4624-mines.duckdns.org/click/5/3"><img src="https://xl4624-mines.duckdns.org/cell/5/3" width="32" height="32" alt=""/></a><a href="https://xl4624-mines.duckdns.org/flag/5/3"><img src="https://xl4624-mines.duckdns.org/flag_button.png" width="32" height="14" alt="flag"/></a></td>
+    <td><a href="https://xl4624-mines.duckdns.org/click/5/4"><img src="https://xl4624-mines.duckdns.org/cell/5/4" width="32" height="32" alt=""/></a><a href="https://xl4624-mines.duckdns.org/flag/5/4"><img src="https://xl4624-mines.duckdns.org/flag_button.png" width="32" height="14" alt="flag"/></a></td>
+    <td><a href="https://xl4624-mines.duckdns.org/click/5/5"><img src="https://xl4624-mines.duckdns.org/cell/5/5" width="32" height="32" alt=""/></a><a href="https://xl4624-mines.duckdns.org/flag/5/5"><img src="https://xl4624-mines.duckdns.org/flag_button.png" width="32" height="14" alt="flag"/></a></td>
+  </tr>
+</table>
+<!-- END minesweeper -->
+
+<img src="https://xl4624-mines.duckdns.org/wins.svg" alt="wins"/> <img src="https://xl4624-mines.duckdns.org/losses.svg" alt="losses"/>
+
+## Running locally
 
 ```bash
-dune build
-dune exec bin/main.exe
+PROFILE_URL=http://localhost:8080/ dune exec bin/main.exe
 ```
 
-`PROFILE_URL` is required (the URL the browser is redirected back to after a
-click). For local testing, set it to `http://localhost:8080/` to bounce back
-to the built-in index page. The other env vars are optional:
+`PROFILE_URL` is where the browser goes after a move; `http://localhost:8080/`
+is the server's own test page. Other settings (port, state file, rate limit,
+log size) are environment variables with defaults at the top of
+`bin/main.ml`.
 
-- `PORT` (default `8080`)
-- `ASSETS_DIR` (default `assets`)
-- `STATE_FILE` (default `state.bin`) - path to the persisted game state.
-  After every mutation the state is Marshal-written to a `.tmp` file and
-  atomically renamed, so a server restart resumes the same game. Mount a
-  volume here when deploying.
-- `MIN_CLICK_INTERVAL_S` (default `1.0`) - per-IP minimum seconds between
-  click or flag requests. Blocked clicks silently redirect without applying.
-  Behind a reverse proxy, the IP comes from `X-Forwarded-For`.
-
-## Endpoints
-
-- `GET /cell/:r/:c` - PNG sprite for the current state of cell `(r,c)`. Sent
-  with `Cache-Control: no-cache` so GitHub's image proxy re-fetches every load.
-- `GET /click/:r/:c` - apply a reveal at `(r,c)`, then `302` to the profile.
-  No-op if the cell is already revealed or flagged.
-- `GET /flag/:r/:c` - toggle a flag at `(r,c)`, then `302` to the profile.
-  No-op if the cell is already revealed.
-- `GET /flag_button.png` - sprite used for the flag toggle button under each
-  cell. Identical for every cell, so it caches well.
-- `GET /stats` - plaintext wins/losses/status.
-- `GET /stats.json` - same data as JSON.
-- `GET /wins.svg`, `GET /losses.svg` - shields.io-style flat badges,
-  served with `no-cache` so they update at the same speed as the board.
-  Use these instead of pointing shields.io at `/stats.json`, since
-  shields.io enforces a multi-minute minimum cache on dynamic badges.
-- `GET /healthz` - liveness probe.
-
-## Regenerating assets
-
-```bash
-python3 scripts/gen_sprites.py    # rewrites assets/*.png
-```
-
-## Generating the profile README block
+## The profile snippet
 
 ```bash
 python3 scripts/gen_readme.py --server https://your.server.url
 ```
 
+prints the table to paste into the profile README.
+
+## Assets
+
+```bash
+python3 scripts/gen_sprites.py
+```
+
+regenerates `assets/*.png`.
+
+## Deploying
+
+`deploy/bootstrap.sh` sets up a fresh Ubuntu host: it builds the server,
+installs it as a systemd service, and puts Caddy in front for HTTPS. It's safe
+to run again, and the GitHub workflow runs it on every push to `main`. The game
+state lives in `/var/lib/minesweeper/`, so it survives redeploys.

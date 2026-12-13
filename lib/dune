@@ -1,0 +1,4 @@
+(library
+ (name mines)
+ (wrapped false)
+ (libraries unix threads.posix))

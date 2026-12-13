@@ -1,7 +1,7 @@
 """Print the HTML <table> of clickable minesweeper cells for the profile README.
 
 Usage:
-    python3 scripts/gen_readme.py [--server https://your.server.url] [--rows 9] [--cols 9]
+    python3 scripts/gen_readme.py [--server https://your.server.url] [--rows 6] [--cols 6]
 """
 
 import argparse

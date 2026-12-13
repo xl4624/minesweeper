@@ -150,364 +150,6 @@ let client_ip req =
      | Unix.ADDR_UNIX s -> "unix:" ^ s)
 ;;
 
-module Game = struct
-  let rows = 6
-  let cols = 6
-  let n_mines = 5
-  let restart_cooldown_s = 0.0
-
-  type cell =
-    { mutable mine : bool
-    ; mutable revealed : bool
-    ; mutable flagged : bool
-    }
-
-  type status =
-    | Active
-    | Won
-    | Lost
-
-  type t =
-    { mutable grid : cell array array
-    ; mutable status : status
-    ; mutable started_at : float
-    ; mutable finished_at : float
-    ; mutable wins : int
-    ; mutable losses : int
-    ; state_file : string
-    ; mutex : Mutex.t
-    }
-
-  (* On-disk shape. Same fields as [t] minus the mutex; bumped if the
-     layout ever changes incompatibly. *)
-  type persisted =
-    { p_version : int
-    ; p_grid : cell array array
-    ; p_status : status
-    ; p_started_at : float
-    ; p_finished_at : float
-    ; p_wins : int
-    ; p_losses : int
-    }
-
-  let persist_version = 3
-
-  let to_persisted t =
-    { p_version = persist_version
-    ; p_grid = t.grid
-    ; p_status = t.status
-    ; p_started_at = t.started_at
-    ; p_finished_at = t.finished_at
-    ; p_wins = t.wins
-    ; p_losses = t.losses
-    }
-  ;;
-
-  let of_persisted state_file p =
-    (* Remove any ghost flags on revealed cells. *)
-    Array.iter
-      (fun row ->
-         Array.iter (fun c -> if c.revealed && c.flagged then c.flagged <- false) row)
-      p.p_grid;
-    { grid = p.p_grid
-    ; status = p.p_status
-    ; started_at = p.p_started_at
-    ; finished_at = p.p_finished_at
-    ; wins = p.p_wins
-    ; losses = p.p_losses
-    ; state_file
-    ; mutex = Mutex.create ()
-    }
-  ;;
-
-  let now () = Unix.gettimeofday ()
-
-  let fresh_grid () =
-    let g =
-      Array.init rows (fun _ ->
-        Array.init cols (fun _ -> { mine = false; revealed = false; flagged = false }))
-    in
-    let placed = ref 0 in
-    while !placed < n_mines do
-      let r = Random.int rows
-      and c = Random.int cols in
-      if not g.(r).(c).mine
-      then (
-        g.(r).(c).mine <- true;
-        incr placed)
-    done;
-    g
-  ;;
-
-  let fresh state_file =
-    { grid = fresh_grid ()
-    ; status = Active
-    ; started_at = now ()
-    ; finished_at = 0.0
-    ; wins = 0
-    ; losses = 0
-    ; state_file
-    ; mutex = Mutex.create ()
-    }
-  ;;
-
-  (* Caller holds the mutex. Atomic-on-rename. *)
-  let save_locked t =
-    let tmp = t.state_file ^ ".tmp" in
-    let oc = open_out_bin tmp in
-    Fun.protect
-      ~finally:(fun () -> close_out_noerr oc)
-      (fun () -> Marshal.to_channel oc (to_persisted t) []);
-    Sys.rename tmp t.state_file
-  ;;
-
-  let load_or_fresh state_file =
-    if not (Sys.file_exists state_file)
-    then fresh state_file
-    else (
-      try
-        let ic = open_in_bin state_file in
-        Fun.protect
-          ~finally:(fun () -> close_in_noerr ic)
-          (fun () ->
-             let p : persisted = Marshal.from_channel ic in
-             if p.p_version <> persist_version
-             then (
-               Printf.eprintf
-                 "state file version %d != expected %d, starting fresh\n%!"
-                 p.p_version
-                 persist_version;
-               fresh state_file)
-             else of_persisted state_file p)
-      with
-      | e ->
-        Printf.eprintf
-          "failed to load state from %s: %s; starting fresh\n%!"
-          state_file
-          (Printexc.to_string e);
-        fresh state_file)
-  ;;
-
-  let in_bounds r c = r >= 0 && r < rows && c >= 0 && c < cols
-
-  let count_adjacent_mines g r c =
-    let n = ref 0 in
-    for dr = -1 to 1 do
-      for dc = -1 to 1 do
-        if not (dr = 0 && dc = 0)
-        then (
-          let nr = r + dr
-          and nc = c + dc in
-          if in_bounds nr nc && g.(nr).(nc).mine then incr n)
-      done
-    done;
-    !n
-  ;;
-
-  let flood_fill g r c =
-    let q = Queue.create () in
-    Queue.add (r, c) q;
-    while not (Queue.is_empty q) do
-      let r, c = Queue.pop q in
-      if in_bounds r c && (not g.(r).(c).revealed) && not g.(r).(c).mine
-      then (
-        g.(r).(c).revealed <- true;
-        g.(r).(c).flagged <- false;
-        if count_adjacent_mines g r c = 0
-        then
-          for dr = -1 to 1 do
-            for dc = -1 to 1 do
-              if not (dr = 0 && dc = 0) then Queue.add (r + dr, c + dc) q
-            done
-          done)
-    done
-  ;;
-
-  let all_safe_revealed g =
-    let result = ref true in
-    Array.iter
-      (fun row ->
-         Array.iter
-           (fun cell -> if (not cell.mine) && not cell.revealed then result := false)
-           row)
-      g;
-    !result
-  ;;
-
-  let any_revealed g =
-    let any = ref false in
-    Array.iter (fun row -> Array.iter (fun c -> if c.revealed then any := true) row) g;
-    !any
-  ;;
-
-  (* Move the mine at (r,c) to the first non-mine cell that isn't (r,c). *)
-  let relocate_mine g r c =
-    let moved = ref false in
-    let r' = ref 0 in
-    while (not !moved) && !r' < rows do
-      let c' = ref 0 in
-      while (not !moved) && !c' < cols do
-        if (!r' <> r || !c' <> c) && not g.(!r').(!c').mine
-        then (
-          g.(!r').(!c').mine <- true;
-          g.(r).(c).mine <- false;
-          moved := true);
-        incr c'
-      done;
-      incr r'
-    done
-  ;;
-
-  type click_outcome =
-    | Click_hit_mine
-    | Click_won
-    | Click_revealed
-    | Click_noop_revealed
-    | Click_noop_flagged
-    | Click_noop_inactive
-    | Click_noop_bounds
-
-  type flag_outcome =
-    | Flag_on
-    | Flag_off
-    | Flag_noop_revealed
-    | Flag_noop_cap
-    | Flag_noop_inactive
-    | Flag_noop_bounds
-
-  let string_of_click_outcome = function
-    | Click_hit_mine -> "hit_mine"
-    | Click_won -> "won"
-    | Click_revealed -> "revealed"
-    | Click_noop_revealed -> "noop_revealed"
-    | Click_noop_flagged -> "noop_flagged"
-    | Click_noop_inactive -> "noop_inactive"
-    | Click_noop_bounds -> "noop_bounds"
-  ;;
-
-  let string_of_flag_outcome = function
-    | Flag_on -> "flag_on"
-    | Flag_off -> "flag_off"
-    | Flag_noop_revealed -> "noop_revealed"
-    | Flag_noop_cap -> "noop_cap"
-    | Flag_noop_inactive -> "noop_inactive"
-    | Flag_noop_bounds -> "noop_bounds"
-  ;;
-
-  (* Caller holds the mutex. Returns whether a restart was performed. *)
-  let maybe_restart_locked t =
-    match t.status with
-    | Active -> false
-    | Won | Lost ->
-      if now () -. t.finished_at > restart_cooldown_s
-      then (
-        t.grid <- fresh_grid ();
-        t.status <- Active;
-        t.started_at <- now ();
-        t.finished_at <- 0.0;
-        save_locked t;
-        true)
-      else false
-  ;;
-
-  (* Caller holds the mutex. *)
-  let click_locked t r c =
-    if t.status <> Active
-    then Click_noop_inactive
-    else if not (in_bounds r c)
-    then Click_noop_bounds
-    else (
-      let cell = t.grid.(r).(c) in
-      if cell.revealed
-      then Click_noop_revealed
-      else if cell.flagged
-      then Click_noop_flagged
-      else (
-        (* First-click safe: if no cell has been revealed yet, never let
-           the player lose on move 1. Move the mine elsewhere. *)
-        if cell.mine && not (any_revealed t.grid) then relocate_mine t.grid r c;
-        if cell.mine
-        then (
-          cell.revealed <- true;
-          t.status <- Lost;
-          t.finished_at <- now ();
-          t.losses <- t.losses + 1;
-          save_locked t;
-          Click_hit_mine)
-      else (
-        flood_fill t.grid r c;
-        let won = all_safe_revealed t.grid in
-        if won
-        then (
-          t.status <- Won;
-          t.finished_at <- now ();
-          t.wins <- t.wins + 1);
-        save_locked t;
-        if won then Click_won else Click_revealed)))
-  ;;
-
-  let count_flags g =
-    let n = ref 0 in
-    Array.iter (fun row -> Array.iter (fun c -> if c.flagged then incr n) row) g;
-    !n
-  ;;
-
-  (* Caller holds the mutex. Toggle flag on a covered cell. *)
-  let flag_locked t r c =
-    if t.status <> Active
-    then Flag_noop_inactive
-    else if not (in_bounds r c)
-    then Flag_noop_bounds
-    else (
-      let cell = t.grid.(r).(c) in
-      if cell.revealed
-      then Flag_noop_revealed
-      else if (not cell.flagged) && count_flags t.grid >= n_mines
-      then Flag_noop_cap
-      else (
-        cell.flagged <- not cell.flagged;
-        save_locked t;
-        if cell.flagged then Flag_on else Flag_off))
-  ;;
-
-  let with_lock t f =
-    Mutex.lock t.mutex;
-    Fun.protect ~finally:(fun () -> Mutex.unlock t.mutex) f
-  ;;
-
-  let click t r c =
-    with_lock t (fun () ->
-      let restarted = maybe_restart_locked t in
-      let outcome = click_locked t r c in
-      restarted, outcome)
-  ;;
-
-  let flag t r c =
-    with_lock t (fun () ->
-      let restarted = maybe_restart_locked t in
-      let outcome = flag_locked t r c in
-      restarted, outcome)
-  ;;
-
-  let sprite_for t r c =
-    let cell = t.grid.(r).(c) in
-    let n () = string_of_int (count_adjacent_mines t.grid r c) in
-    match t.status with
-    | Active -> if cell.revealed then n () else if cell.flagged then "flag" else "covered"
-    | Lost ->
-      if cell.revealed && cell.mine
-      then "mine_exploded"
-      else if cell.revealed
-      then n ()
-      else if cell.flagged
-      then "flag"
-      else if cell.mine
-      then "mine"
-      else "covered"
-    | Won -> if cell.mine then "flag" else n ()
-  ;;
-end
-
 let sprites : (string, string) Hashtbl.t = Hashtbl.create 16
 
 let read_file path =
@@ -686,17 +328,11 @@ let index_handler _req =
   S.Response.make_raw ~headers ~code:200 (render_index ())
 ;;
 
-let status_string = function
-  | Game.Active -> "active"
-  | Game.Won -> "won"
-  | Game.Lost -> "lost"
-;;
-
 let stats_handler game _req =
   let s =
     Game.with_lock game (fun () ->
       let { Game.wins; losses; status; _ } = game in
-      Printf.sprintf "wins=%d losses=%d status=%s\n" wins losses (status_string status))
+      Printf.sprintf "wins=%d losses=%d status=%s\n" wins losses (Game.string_of_status status))
   in
   S.Response.make_string (Ok s)
 ;;
@@ -719,7 +355,7 @@ let stats_json_handler game _req =
         "{\"wins\":%d,\"losses\":%d,\"status\":\"%s\"}\n"
         wins
         losses
-        (status_string status))
+        (Game.string_of_status status))
   in
   let headers = ("Content-Type", "application/json") :: no_cache in
   S.Response.make_raw ~headers ~code:200 body
@@ -781,6 +417,13 @@ let () =
     server
     S.Route.(exact "losses.svg" @/ return)
     (fun req -> losses_badge_handler game req);
+  (* Moves are GET links on a public page, so keep crawlers from playing. *)
+  S.add_route_handler
+    ~meth:`GET
+    server
+    S.Route.(exact "robots.txt" @/ return)
+    (fun _req ->
+      S.Response.make_string (Ok "User-agent: *\nDisallow: /click/\nDisallow: /flag/\n"));
   S.add_route_handler
     ~meth:`GET
     server
